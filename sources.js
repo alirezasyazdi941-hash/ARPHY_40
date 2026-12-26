@@ -26,6 +26,8 @@
     walk(o); return out;
   }
   // HTML ← متن: متن دیده‌شدنی صفحه + جمله‌های فارسیِ داخل اسکریپت‌ها (کد اجرا نمی‌شود)
+  /* سطرهای کد و CSS که داخل رشته‌های اسکریپت یا متن صفحه‌اند */
+  const CODE = /\{[^{}]*:[^{}]*;|\/\*|\*\/|^\/\/|[;{}]\s*\/\/|\b(document|window|console|localStorage)\.|=>|\bfunction\s*\w*\(|^(const|let|var|if|for|return|else)\b.*[;{}()=]|^[.#]?[\w-]+\s*\{|^[{}()\[\];,]+$/;
   function htmlText(html) {
     const fa = s => (s.match(/[\u0600-\u06FF]/g) || []).length >= 12;
     const ENT = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', zwnj: '\u200c' };
@@ -38,8 +40,8 @@
         if (fa(t)) inner.push(strip(t));
       }
       return ' ';
-    }).replace(/<(style|svg|noscript)\b[\s\S]*?<\/\1>/gi, ' ');
-    const lines = [strip(body), ...inner].join('\n').split('\n').map(x => x.replace(/[ \t\r]+/g, ' ').trim()).filter(x => /\p{L}/u.test(x));
+    }).replace(/<(style|svg|noscript|head|nav|footer|button)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!doctype[^>]*>/gi, ' ');
+    const lines = [strip(body), ...inner].join('\n').split('\n').map(x => x.replace(/[ \t\r]+/g, ' ').trim()).filter(x => /\p{L}/u.test(x) && !CODE.test(x));
     return [...new Set(lines)].join('\n');
   }
   const make = (name, cat, text, json) => ({ id: Date.now() + '' + Math.random(), name, cat, chunks: json ? parseJSON(text).flatMap(chunk) : chunk(text) });

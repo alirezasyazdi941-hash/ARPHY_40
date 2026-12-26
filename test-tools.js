@@ -1,0 +1,22 @@
+const assert = require('assert'), T = require('./tools.js'), F = require('./facts.js'), R = require('./retrieve.js');
+const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => store[k] = String(v), removeItem: k => delete store[k] };
+(async () => {
+  const a = async q => (await T.handle(q))?.text || null;
+  assert.ok((await a('۱۲۳۴۵۶۷۸۹ ضربدر ۹۸۷۶۵۴۳۲۱')).includes('121932631112635269'));
+  assert.ok((await a('۲ به توان ۱۰۰')).includes('1267650600228229401496703205376'));
+  assert.ok((await a('۵ کیلومتر چند متر است؟')).includes('5000'));
+  assert.strictEqual(await a('۵ کیلومتر چند کیلوگرم است؟'), null);
+  assert.strictEqual(await a('سلام خوبی'), null);
+  assert.strictEqual(await a('۲ به توان ۹۹۹۹۹۹'), null);
+  await a('من در تبریز زندگی می‌کنم'); assert.ok((await a('من کجا زندگی می‌کنم؟')).includes('تبریز'));
+  await a('الان در شیراز زندگی می‌کنم'); const r = await a('من کجا زندگی می‌کنم؟');
+  assert.ok(r.includes('شیراز') && r.includes('تبریز'));
+  assert.strictEqual(await a('من در تبریز زندگی می‌کنم؟'), null);
+  await a('فراموش کن شهرم را'); assert.ok(!/شیراز|تبریز/.test(await a('من کجا زندگی می‌کنم؟')));
+  const docs = [{ title: 'تهران', url: 'u1', text: 'تهران پایتخت ایران است. جمعیت آن زیاد است.' }, { title: 'گربه', url: 'u2', text: 'گربه جانوری پستاندار است.' }];
+  assert.strictEqual(R.best('پایتخت ایران', docs).url, 'u1');
+  assert.strictEqual(R.best('قیمت دلار امروز', docs), null);
+  let n = 0; global.fetch = async () => { n++; return { ok: true, json: async () => ({ query: { pages: { 1: { title: 'تهران', extract: docs[0].text } } } }) }; };
+  assert.ok((await a('جست‌وجو: پایتخت ایران')).includes('شاهد')); const m = n; await a('جست‌وجو: پایتخت ایران'); assert.strictEqual(n, m);
+  console.log('tools: OK');
+})().catch(e => { console.error(e.message); process.exit(1); });

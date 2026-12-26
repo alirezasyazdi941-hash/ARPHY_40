@@ -1,9 +1,9 @@
 /* Alireza Yazdi LM — کار آفلاین. بعد از هر تغییر، VERSION را یک عدد بالا ببر. */
-const VERSION = 'aylm-v41.0';
+const VERSION = 'aylm-v47.0';
 const FILES = [
  "./",
  "agent-executor.js",
- "agents.js",
+ "agents.js", "tools.js", "facts.js", "retrieve.js",
  "alireza-yazdi-mini.bin",
  "alireza-yazdi-mini.json",
  "app.js",
@@ -56,6 +56,9 @@ const FILES = [
  "natural.js", "modes.js", "turing.html", "chat-controller.js",
  "dialog-hub.js",
  "sleep.js",
+ "self-improve.js",
+ "agent.js",
+ "meaning.js",
  "rating.js",
  "chat-chips.js",
  "chat-settings.js",

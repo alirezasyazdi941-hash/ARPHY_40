@@ -33,6 +33,8 @@
       try {
         const danger = root.Safety?.check(u.text);
         if (danger) { publish(danger, u.text); return; }
+        const tool = await root.Tools?.handle(u.text);
+        if (tool) { publish(tool, u.text); return; }
         const hub = root.DialogHub, pre = hub?.before(u.text) || {};
         if (pre.reply) { publish(pre.reply, u.text); return; }
         if (pre.q) q = pre.q;
@@ -64,6 +66,7 @@
         let done = results.length > 1 ? M.join(results.map(r => r.done)) : results[0].done;
         if (typeof Natural !== 'undefined') done = Natural.clarify(done);
         if (f.hello && !/^سلام/.test(done.text)) done = { ...done, text: 'سلام 👋 ' + done.text };
+        if (root.Agent) done = await root.Agent.improve(u.text, done);
         if (hub) done = hub.after(u.text, q, done, pre.note);
         publish(typeof Tone === 'undefined' || done.src === 'اینترنت' ? done : Tone.apply(done, u.text), u.text);
         root.dispatchEvent?.(new CustomEvent('aylm-reply', { detail: done.text }));

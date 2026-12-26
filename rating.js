@@ -13,7 +13,18 @@
     r.value = saved ?? 0; out.textContent = saved == null ? 'بکش تا امتیاز بدهی' : label(saved) + ' ✓';
     r.oninput = () => { out.textContent = label(+r.value); };
     r.onchange = () => { root.DialogHub.rate(ask, +r.value, src); out.textContent = label(+r.value) + ' ✓ ثبت شد'; };
-    box.append(r, out);
+    const small = 'font:inherit;font-size:.8em;background:transparent;color:inherit;border:1px solid #ffffff30;border-radius:10px;padding:5px 12px';
+    const toggle = document.createElement('button'); toggle.type = 'button'; toggle.textContent = '📝 توضیحات'; toggle.style.cssText = small + ';display:block;margin:6px auto';
+    const panel = document.createElement('div'); panel.hidden = true;
+    const field = text => { const a = document.createElement('textarea'); a.rows = 2; a.placeholder = text; a.dir = 'auto'; a.style.cssText = small + ';font-size:16px;width:100%;box-sizing:border-box;margin-bottom:6px'; return a; };
+    const why = field('چرا این نمره را دادی؟'), right = field('جواب درست چه بود؟ (اختیاری)');
+    const keep = document.createElement('button'); keep.type = 'button'; keep.textContent = 'ذخیره'; keep.style.cssText = small;
+    const d = root.DialogHub.detail(ask); why.value = d.note || ''; right.value = d.fix || '';
+    keep.onclick = () => { keep.textContent = root.DialogHub.explain(ask, why.value, right.value, src) ? '✓ ذخیره شد' : 'حافظه پر است'; };
+    why.oninput = right.oninput = () => { keep.textContent = 'ذخیره'; };
+    toggle.onclick = () => { panel.hidden = !panel.hidden; };
+    panel.append(why, right, keep);
+    box.append(r, out, toggle, panel);
     return box;
   }
   root.Rating = { widget };

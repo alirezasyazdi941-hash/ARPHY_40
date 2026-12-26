@@ -445,3 +445,9 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Brain and experts
 `brain-intent.js` turns a message into language + flags. `brain.js` asks every expert for a bid, runs only the strong ones (and their sub-experts) and keeps the best answer. Experts: `expert-core.js` (help, math, logic), `expert-lang.js` (dictionary, spelling, grammar rules, English checker). Register new ones in `brain-setup.js`. Knowledge packs (`lex-fa-en.json`, `lang-fa.json`, `lang-en.json`) load only when needed; keep each under 200 KB. Anything no expert claims goes to the previous chain in `chat-steps.js`. Test: `node test-brain.js`
+
+## نسخه‌ی ۴۷
+- ابزارها (`tools.js`): قرارداد `canHandle/run/verify`؛ حساب دقیق و تبدیل واحد.
+- حافظه‌ی واقعیت (`facts.js`): شهر و شغل با منبع، زمان، تاریخچه و «فراموش کن».
+- `جست‌وجو: …` (`retrieve.js`): ویکی‌پدیا و ویکی‌کتاب، BM25، شاهد، کش.
+- امتحان پنهان: `python3 exam/run.py فایل.json`. فایل سؤال واقعی را در مخزن نگذارید.

@@ -36,7 +36,7 @@
   const current = () => model ||= train([...seeds, ...load().learned]);
   function sleep() {
     const M = load(), fresh = M.queue.filter(([t]) => !M.learned.some(x => x[0] === t));
-    const next = [...M.learned, ...fresh].slice(-400), cand = train([...seeds, ...next]);
+    const next = [...M.learned, ...fresh].slice(-4000), cand = train([...seeds, ...next]);
     const was = score(current()), now = score(cand), ok = now >= was;
     if (ok) { M.learned = next; model = cand; }
     M.queue = []; M.count = 0; M.nights++; save();

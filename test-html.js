@@ -1,7 +1,4 @@
-// node test-html.js
-const S = require('./sources.js'); let f = 0;
-const ok = (c, m) => { console.log(c ? '✓' : '✗', m); if (!c) f++; };
-const t = S.htmlText('<style>.a{}</style><h1>الگوریتم ژنتیک</h1><p>روشی برای بهینه&zwnj;سازی</p><script>const d={x:"جهش برای حفظ تنوع جمعیت به کار می‌رود.",y:"abc"};</script>');
-ok(t.includes('الگوریتم ژنتیک') && t.includes('بهینه\u200cسازی'), 'متن صفحه و نیم‌فاصله');
-ok(t.includes('حفظ تنوع') && !t.includes('const') && !t.includes('.a{'), 'متن فارسی اسکریپت، بدون کد');
-process.exit(f);
+const assert = require('assert'), S = require('./sources.js');
+const t = S.htmlText('<!DOCTYPE html><head><style>body{a:b}</style></head><body><h1>عنوان جزوه‌ی هوش مصنوعی</h1><script>const a="body { margin: 0; } /* تنظیم ظاهر صفحه برای موبایل */", b="if (a) { return document.body; } // برگشت مقدار بدنه صفحه", c="در مسئله ارضای محدودیت به هر متغیر مقدار داده می‌شود.";</script></body>');
+assert(!/body|DOCTYPE|return/i.test(t), t); assert(/ارضای محدودیت/.test(t) && /عنوان جزوه/.test(t));
+console.log('html: OK');

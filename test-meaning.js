@@ -1,0 +1,13 @@
+const assert = require('assert'), M = require('./meaning.js');
+const has = (q, re) => assert(re.test(M.handle(q) || ''), q + ' → ' + M.handle(q));
+M.reset();
+has('علی برادر سارا است', /فهمیدم/); has('پدر سارا رضا است', /رضا، پدر سارا/);
+has('پدر علی کیست؟', /رضا[\s\S]*چون/); has('اسم برادرم حسن است', /حسن، برادر من/); has('برادرم کیه؟', /حسن/);
+has('پدر سارا مهدی است', /جایگزین/);
+has('پیشی یک گربه است', /فهمیدم/); has('هر گربه حیوان است', /فهمیدم/); has('آیا پیشی حیوان است؟', /بله[\s\S]*چون/);
+assert.strictEqual(M.handle('مادر نیما کیست؟'), null, 'ندانسته را نسازد');
+assert.strictEqual(M.handle('پایتخت فرانسه کجاست'), null);
+has('۸ نفر و ۳ میز، چند؟', /گزینه/); has('۳', /۲۴/); has('۵ نفر و ۲ میز، چند؟', /۱۰[\s\S]*قبلی/);
+M.reset(); let note = ''; for (let i = 0; i < 100; i++) note = M.collect('پیام ' + i);
+assert(/۱۰۰/.test(note)); const out = M.handle('خروجی پیام‌ها'); assert(!/پیام 4\n/.test(out) && /پیام 3\n/.test(out));
+console.log('meaning: OK');

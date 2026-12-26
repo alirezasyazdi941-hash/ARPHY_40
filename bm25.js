@@ -2,7 +2,7 @@
 (function (root) {
   function BM25(docs, tokenize, opt) {
     opt = opt || {};
-    this.k1 = opt.k1 || 1.5; this.b = opt.b == null ? 0.75 : opt.b;
+    var d = BM25.defaults || {}; this.k1 = opt.k1 || d.k1 || 1.5; this.b = opt.b != null ? opt.b : d.b != null ? d.b : 0.75;
     this.tok = tokenize;
     this.tf = []; this.len = []; this.df = new Map(); this.N = docs.length;
     var tot = 0;
