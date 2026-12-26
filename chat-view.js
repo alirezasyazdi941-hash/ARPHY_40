@@ -52,6 +52,7 @@
       }
     }
     if (!m.me) {
+      if (!m.me && m.ask && !/^(👍|👎|بخواب)/u.test(m.ask) && root.Rating) d.appendChild(root.Rating.widget(m.ask, m.src));
       const acts = document.createElement('div'); acts.className = 'acts';
       const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); acts.appendChild(b); };
       if (m.text) add('⧉ کپی', async b => {

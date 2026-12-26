@@ -40,8 +40,22 @@
   const items = a => String(a || '').split('\n').map(l => /^\s*(?:[•\-*]|[0-9۰-۹]+[.)])\s*(.+)$/.exec(l)?.[1]).filter(Boolean);
   const say = (text, step) => ({ reply: { text, src: 'گفتمان', steps: [step] } });
 
+  const rating = q => load().pat.find(p => p.t === q)?.score ?? null;
+  /* امتیاز تازه جای قبلی را می‌گیرد (دوبار شمرده نمی‌شود) */
+  function rate(q, v, src) {
+    const M = load(); let p = M.pat.find(x => x.t === q);
+    if (!p) M.pat.push(p = { t: q, src: src || 'گفتگو', ok: 0, bad: 0 });
+    p.score = Math.max(-100, Math.min(100, v)); p.ok = Math.max(p.score, 0) / 100; p.bad = Math.max(-p.score, 0) / 100; save();
+  }
+  function summary() {
+    const by = {};
+    for (const p of load().pat) if (p.score != null) (by[p.src] ||= []).push(p.score);
+    return Object.entries(by).map(([src, a]) => `• ${src}: میانگین ${fa(Math.round(a.reduce((x, y) => x + y, 0) / a.length))}٪ از ${fa(a.length)} امتیاز`).join('\n');
+  }
+
   function before(raw) {
     const t = norm(raw), M = load(); let m;
+    if (S.last && /^(👍|👎)/u.test(t)) { const up = t.startsWith('👍'); rate(S.last.q, up ? 100 : -100); return say(up ? 'ثبت شد: +۱۰۰٪' : 'ثبت شد: −۱۰۰٪', 'امتیاز'); }
     if (/^وضعیت (فهم|گفتگو)$/.test(t)) {
       const ok = M.pat.reduce((n, p) => n + p.ok, 0), bad = M.pat.reduce((n, p) => n + p.bad, 0);
       return say(`موضوع فعلی: ${S.topics.at(-1)?.q || '—'}\nالگوها: ${fa(M.pat.length)} ، اصلاح‌ها: ${fa(M.alias.length)} ، علت‌ها: ${fa(M.cause.length)}\nبازخورد درست: ${fa(ok)} ، غلط: ${fa(bad)}`, 'گزارش حافظه');
@@ -86,12 +100,13 @@
     }
     if (!['خطا', 'نمی‌دانم'].includes(out.src) && !M.pat.some(p => p.t === q)) M.pat.push({ t: q, src: out.src || 'گفتگو', ok: 0, bad: 0 });
     save();
+    if (rating(q) <= -50) out = { ...out, text: out.text + '\n\n⚠️ قبلاً به جواب این پرسش امتیاز منفی داده‌ای.' };
     S.last = { q, items: items(out.text) };
     S.topics.push({ q, a: String(out.text) }); S.topics = S.topics.slice(-20);
     const steps = [...(out.steps || []), ...(note ? [note] : []), ...(guess ? [`حافظه‌ی الگو: مسیر «${guess.src}» ${fa(guess.conf)}٪`] : [])];
     return { ...out, steps };
   }
   reset();
-  const api = { before, after, predict, causal, reset };
+  const api = { rating, rate, summary, before, after, predict, causal, reset };
   if (node) module.exports = api; else root.DialogHub = api;
 })(typeof window !== 'undefined' ? window : globalThis);

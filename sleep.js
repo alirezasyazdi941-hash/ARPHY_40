@@ -40,7 +40,7 @@
     const was = score(current()), now = score(cand), ok = now >= was;
     if (ok) { M.learned = next; model = cand; }
     M.queue = []; M.count = 0; M.nights++; save();
-    return `😴 خواب ${fa(M.nights)}: ${fa(fresh.length)} نمونه مرور شد. امتحان ${fa(was)} ← ${fa(now)} از ${fa(EXAM.length)}. ${ok ? 'پذیرفته شد.' : 'بدتر شد؛ برگشت به قبل.'}`;
+    return `😴 خواب ${fa(M.nights)}: ${fa(fresh.length)} نمونه مرور شد. امتحان ${fa(was)} ← ${fa(now)} از ${fa(EXAM.length)}. ${ok ? 'پذیرفته شد.' : 'بدتر شد؛ برگشت به قبل.'}${Hub.summary() ? '\nکیفیت هر بخش:\n' + Hub.summary() : ''}`;
   }
   const label = (t, y) => { const M = load(); M.queue = M.queue.filter(x => x[0] !== t); M.queue.push([t, y]); save(); };
   const RULE = { 'کنایه': 'گلایه', 'گلایه': 'گلایه', 'اول گوش دادن': 'ناراحتی', 'بازخورد غلط': 'اصلاح', 'بازخورد درست': 'تشکر' };
