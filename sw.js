@@ -1,5 +1,5 @@
 /* Alireza Yazdi LM — کار آفلاین. بعد از هر تغییر، VERSION را یک عدد بالا ببر. */
-const VERSION = 'aylm-v53.0';
+const VERSION = 'aylm-v57.0';
 const FILES = [
  "./",
  "agent-executor.js",
@@ -53,7 +53,7 @@ const FILES = [
  "doc-translate.js",
  "chat-files.js",
  "chat-steps.js",
- "code-agent.js", "coordinator.js", "understand.js", "know.js", "composer.js", "statelog.js",
+ "code-agent.js", "coordinator.js", "understand.js", "know.js", "state-lex.js", "state-chains.js", "composer.js", "statelog.js", "state-auto.js",
  "natural.js", "modes.js", "turing.html", "chat-controller.js",
  "dialog-hub.js",
  "sleep.js",

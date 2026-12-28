@@ -13,12 +13,9 @@
 
   function record(text, now = Date.now()) {
     const log = load(), ok = [], bad = [];
-    for (let part of norm(text).split(/\s*(?:،|؛|\n| سپس | بعد )\s*/).filter(Boolean)) {
-      part = part.replace(/[.!]+$/, '');
-      const said = /^(\S+) گفت(?: که)? (.+)$/.exec(part);
-      const body = said ? said[2] : part, step = /[؟?]$/.test(body) ? null : C().readStep(body);
+    for (const { part, body, source, step } of C().readClauses(text, new Set(log.map(e => e.step.who)))) {
       if (!step) { bad.push(part); continue; }
-      log.push({ at: now, source: said?.[1] || '', text: body, step });
+      log.push({ at: now, source, text: step.elided ? `${step.who} ${body}` : body, step });
       ok.push(part);
     }
     save(log);
@@ -52,6 +49,11 @@
       return out([r.ok.length ? 'ثبت شد: ' + r.ok.join('، ') : '', r.bad.length ? 'نفهمیدم و ثبت نکردم: ' + r.bad.join('، ') : ''].filter(Boolean).join('\n'));
     }
     if (/^ثبت (?:پاک کن|خالی کن)$/.test(text)) { save([]); return out('دفتر رویدادها خالی شد.'); }
+    if (/^ثبت (?:حذف آخر|آخری را حذف کن)$/.test(text)) {
+      const l = load(), e = l.pop();
+      if (!e) return out('دفتر رویدادها خالی است.');
+      save(l); return out(`حذف شد: ${line(e)}`);
+    }
     const log = load();
     if (!log.length) return null;
     const has = who => log.some(e => e.step.who === who);
@@ -59,8 +61,13 @@
       return out(m[1] === 'وضعیت' ? describe(m[2], now) : `**تاریخچه‌ی ${m[2]}**\n` + log.filter(e => e.step.who === m[2]).slice(-20).map(e => '• ' + line(e)).join('\n'));
     }
     /* «الان علی تشنه است؟» */
-    if ((m = /^(?:آیا )?(?:الان |حالا )?(\S+?) (?:الان |هنوز )?(\S+) (?:است|هست)[؟?]$/.exec(text)) && has(m[1]) && C().NEEDS[m[2]]) {
-      const [, who, state] = m, { active, resolved } = statesOf(who), e = active.get(state), r = resolved.get(state);
+    if ((m = /^(?:آیا )?(?:الان |حالا )?(\S+?) (?:الان |هنوز )?(\S+) (?:است|هست)[؟?]$/.exec(text)) && has(m[1]) && (C().NEEDS[m[2]] || C().AFTERS[m[2]])) {
+      const [, who, asked] = m, state = C().AFTERS[asked] || asked, { active, resolved } = statesOf(who), e = active.get(state), r = resolved.get(state);
+      if (C().AFTERS[asked]) {
+        if (r) return out(`احتمالاً بله؛ از ${line(r.e)}.`);
+        if (e) return out(`احتمالاً نه؛ ${line(e)}.`);
+        return out(`نمی‌دانم؛ در ثبت‌ها چیزی درباره‌ی «${asked}» بودن ${who} نیست.`);
+      }
       if (e) return out(`احتمالاً بله. ${e.step.state ? 'گفته شده' : 'از این نتیجه گرفتم'}: ${line(e)}.${now - e.at > STALE ? ' این قدیمی است و شاید عوض شده باشد.' : ''}`);
       if (r) return out(`احتمالاً نه؛ با ${line(r.e)} برطرف شده است.`);
       return out(`نمی‌دانم؛ در ثبت‌ها چیزی درباره‌ی «${state}» بودن ${who} نیست.`);
@@ -68,7 +75,8 @@
     /* «آیا علی آب خورده است؟» : فقط آنچه ثبت شده */
     if ((m = /^(?:آیا )?(\S+) (?:(\S+) )?(\S+)ه است[؟?]$/.exec(text)) && has(m[1])) {
       const [, who, object, past] = m, verb = past + 'ن';
-      const found = log.filter(e => e.step.who === who && e.step.verb === verb && (!object || e.step.object === object)).at(-1);
+      const found = log.filter(e => e.step.who === who && (e.step.verb === verb && (!object || e.step.object === object) || object && e.step.verb === `${object} ${verb}`)).at(-1);
+      if (found?.step.neg) return out(`ثبت شده که رخ نداده: ${line(found)}. این یک گزارش است، نه تأیید مشاهده‌ای.`);
       return out(found ? `ثبت شده: ${line(found)}. این یک گزارش است، نه تأیید مشاهده‌ای.` : 'نمی‌دانم؛ چنین رویدادی ثبت نشده و ثبت نشدن به معنی رخ ندادن نیست.');
     }
     return null;

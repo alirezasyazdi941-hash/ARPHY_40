@@ -105,29 +105,112 @@
   }
 
   /* ───── زنجیره‌ی پیامد: حالت‌ها «محتمل»اند و کنشِ مناسب آن‌ها را برطرف می‌کند ───── */
-  const CAUSES = { دویدن: ['خسته', 'تشنه'], رفتن: [], ورزیدن: ['خسته', 'تشنه'] };
+  const CAUSES = { دویدن: ['خسته', 'تشنه'], رفتن: [], ورزیدن: ['خسته', 'تشنه'], 'ورزش کردن': ['خسته', 'تشنه'], 'کوهنوردی کردن': ['خسته', 'تشنه'], 'پیاده‌روی کردن': ['خسته'], 'کار کردن': ['خسته'] };
   /* حالت: [نام، فعل‌های برطرف‌کننده، نوع مفعول، حالت پس از آن] */
-  const NEEDS = { تشنه: ['رفع تشنگی', ['خوردن', 'نوشیدن'], 'مایع', 'سیراب'], گرسنه: ['رفع گرسنگی', ['خوردن'], 'غذا', 'سیر'], خسته: ['رفع خستگی', ['خوابیدن', 'نشستن'], '', 'سرحال'], کثیف: ['تمیز شدن', ['شستن'], '', 'تمیز'], بیمار: ['درمان', ['خوردن'], 'دارو', 'رو به بهبود'] };
+  const NEEDS = { تشنه: ['رفع تشنگی', ['خوردن', 'نوشیدن'], 'مایع', 'سیراب'], گرسنه: ['رفع گرسنگی', ['خوردن'], 'غذا', 'سیر'], خسته: ['رفع خستگی', ['خوابیدن', 'نشستن', 'استراحت کردن'], '', 'سرحال'], کثیف: ['تمیز شدن', ['شستن'], '', 'تمیز'], بیمار: ['درمان', ['خوردن'], 'دارو', 'رو به بهبود'] };
 
-  /** «علی دوید» ، «علی آب خورد» ، «علی تشنه است» → رویداد یا حالت */
-  function readStep(text) {
-    const s = norm(text).replace(/[.!؟?]+$/, '');
+  /* متضادِ هر حالت: «سیر است» یعنی گرسنه نیست */
+  const AFTERS = { سیراب: 'تشنه', سیر: 'گرسنه', سرحال: 'خسته', تمیز: 'کثیف' };
+  /* تردید، شرط، آینده و استمرار: رخدادِ قطعی نیستند و ثبت نمی‌شوند */
+  const UNSURE = /(?:^| )(?:شاید|احتمالا|احتمالاً|ممکن|اگر|باید|کاش|قرار (?:است|بود|شد|باشد)|می‌\S+|نمی‌\S+|خواه(?:م|ی|د|یم|ید|ند))(?= |$)/;
+  const FILLER = new Set('را به هم دیروز امروز دیشب امشب الان حالا بعد بعدش کمی قدری یک زیاد خیلی تازه لیوان بشقاب صبح ظهر عصر شب'.split(' '));
+  const PRONOUNS = ['من', 'ما', 'تو', 'شما', 'آنها'];
+  const VERBS = () => Object.keys(PRESENT).concat('دویدن', 'خوابیدن', 'خریدن', 'نوشیدن', 'ورزیدن');
+  const negative = past => past.startsWith('آ') ? 'نیا' + past.slice(1) : 'ن' + past;
+  function matchVerb(word, who) {
+    for (const v of VERBS()) {
+      const p = conjugate(v, who).past;
+      if (p === word) return { verb: v };
+      if (negative(p) === word) return { verb: v, neg: true };
+    }
+    return null;
+  }
+
+  const X = () => root.StateLex || require('./state-lex.js');
+  /* حالت‌های تازه کنشِ برطرف‌کننده ندارند: ثبت، نفی و پرسیده می‌شوند */
+  function extend() {
+    if (extend.done) return;
+    for (const s of X().STATES) if (!AFTERS[s]) NEEDS[s] ||= ['تغییر حالت', [], '', 'غیر ' + s];
+    extend.done = true;
+  }
+
+  /** «علی دوید» ، «علی آب نخورد» ، «علی دیگر تشنه نیست» → رویداد یا حالت.
+      prev: کننده‌ی بندِ قبل (برای ضمیر محذوف) ، names: نام‌هایی که قبلاً دیده شده‌اند */
+  function readStep(text, { prev = null, names = null } = {}) {
+    if (/[؟?]\s*$/.test(text)) return null;
+    let s = norm(text).replace(/[.!]+$/, '');
+    /* «تعمیر شده»، «تعمیرشده» و «تعمیر‌شده» یکی‌اند */
+    s = s.replace(/(نیمه[ \u200c]?)?([^ \u200c]+(?:\u200c[^ \u200c]+)*?)[ \u200c]?(شده|نشده) (است|هست|نیست)$/, (all, half, n, p, be) => { const f = (half ? 'نیمه\u200c' : '') + n + '\u200c' + p; return X().DERIVED.has(f) ? `${f} ${be}` : all; });
+    s = s.replace(/قابل[ \u200c]?([^ ]+) (است|هست|نیست)$/, (all, n, be) => X().DERIVED.has('قابل\u200c' + n) ? `قابل\u200c${n} ${be}` : all);
+    if (UNSURE.test(s)) return null;
+    extend();
     let m;
-    if ((m = /^(\S+) (\S+) (?:است|هست)$/.exec(s)) && NEEDS[m[2]]) return { who: m[1], state: m[2] };
+    if ((m = /^(?:(\S+) )?(دیگر )?(\S+) (است|هست|نیست)$/.exec(s))) {
+      const who = m[1] && m[1] !== 'دیگر' ? m[1] : prev, word = m[3], no = m[4] === 'نیست';
+      if (who && NEEDS[word]) return { who, state: word, neg: no, elided: !m[1] };
+      if (who && AFTERS[word] && !no) return { who, state: AFTERS[word], neg: true, elided: !m[1] };
+    }
     /* «من تشنه‌ام» یا بی‌ضمیر «خسته‌ایم» */
     const ENDS = { ام: 'من', ای: 'تو', ایم: 'ما', اید: 'شما', اند: 'آنها' };
-    if ((m = /^(?:(من|تو|ما|شما|آنها) )?(\S+?)[\u200c ](ایم|اید|اند|ام|ای)$/.exec(s)) && NEEDS[m[2]] && (!m[1] || m[1] === ENDS[m[3]])) return { who: ENDS[m[3]], state: m[2] };
+    if ((m = /^(?:(من|تو|ما|شما|آنها) )?(\S+?)[\u200c ](ایم|اید|اند|ام|ای)$/.exec(s)) && NEEDS[m[2]] && (!m[1] || m[1] === ENDS[m[3]])) return { who: ENDS[m[3]], state: m[2], neg: false };
     if (s.includes('+')) {
       const p = s.split('+').map(x => x.trim()), r = p.length > 1 && compose(p);
       return r && r.roles?.agent ? { who: r.roles.agent, verb: p.at(-1), object: r.roles.object, text: r.sentence } : null;
     }
-    const words = s.split(' ').filter(w => w !== 'را' && w !== 'به'), last = words.pop();
-    const verbs = Object.keys(PRESENT).concat('دویدن', 'خوابیدن', 'خریدن', 'نوشیدن', 'ورزیدن');
-    let who = words[0] && typesOf(words[0]).has('جاندار') ? words.shift() : null, verb = who && verbs.find(v => conjugate(v, who).past === last);
+    const words = s.split(' ').filter(Boolean), last = words.pop();
+    let who = null, hit = null, elided = false;
+    /* فعل مرکب: «کار کرد»، «خسته شد» */
+    const light = ['کردن', 'شدن', 'دادن', 'زدن', 'کشیدن', 'گرفتن', 'خوردن', 'داشتن'], part = words.at(-1);
+    const compound = w => { for (const v of light) if (X().VERBS.has(`${part} ${v}`)) { const p = conjugate(v, w).past; if (p === last || negative(p) === last) return { verb: `${part} ${v}`, neg: p !== last }; } return null; };
+    if (words[0] && (typesOf(words[0]).has('جاندار') || names?.has(words[0]))) who = words.shift();
+    const find = p => { const c = words.length && compound(p); if (c) return c; return matchVerb(last, p); };
+    if (who) { hit = find(who); if (!hit) return null; }
     /* ضمیر حذف‌شده: «آب خوردم» */
-    if (!who) for (const p of ['من', 'ما', 'تو', 'شما', 'آنها']) { verb = verbs.find(v => conjugate(v, p).past === last); if (verb) { who = p; break; } }
-    return verb ? { who, verb, object: words.find(w => !typesOf(w).has('مکان')) || null, text: s } : null;
+    else for (const p of PRONOUNS) if ((hit = find(p))) { who = p; break; }
+    if (!who && prev && (hit = compound(prev))) { who = prev; elided = true; }
+    if (hit?.verb.includes(' ')) {
+      words.pop();
+      const [noun, v] = hit.verb.split(' ');
+      /* «خسته شد» یعنی حالت؛ «خسته نشد» فقط رخ‌ندادن است */
+      if (v === 'شدن' && NEEDS[noun] && !hit.neg) return { who, state: noun, neg: false, elided };
+    }
+    const rest = words.filter(w => !FILLER.has(w));
+    /* کننده‌ی محذوف: فقط وقتی همه‌ی واژه‌های باقی‌مانده شناخته‌شده و بی‌جان‌اند */
+    if (!hit && prev && rest.every(w => { const t = typesOf(w); return t.size && !t.has('جاندار'); }) && (hit = matchVerb(last, prev))) { who = prev; elided = true; }
+    if (!hit) return null;
+    const things = rest.filter(w => !typesOf(w).has('مکان'));
+    const object = things.find(w => typesOf(w).size) || things[0] || null;
+    return { who, verb: hit.verb, neg: !!hit.neg, object, text: elided ? `${who} ${s}` : s, elided };
   }
+
+  /** پیام ← بندها، همراه کننده‌ی محذوف و گوینده */
+  function readClauses(text, names = new Set()) {
+    const out = [];
+    let prev = null, source = '';
+    const seen = new Set(names);
+    for (const piece of norm(text).split(/\s*(?:،|؛|\n|←| سپس | بعد(?:ش)? )\s*/).filter(Boolean)) {
+      /* «و» فقط وقتی جداکننده است که سمت چپش خودش یک بندِ کامل باشد («نان و پنیر» نشکند) */
+      const subs = [];
+      for (const bit of piece.split(' و ')) {
+        const left = subs.at(-1)?.replace(/^\S+ گفت(?: که)? /, '');
+        if (subs.length && !readStep(left, { prev, names: seen })) subs[subs.length - 1] += ' و ' + bit;
+        else subs.push(bit);
+      }
+      subs.forEach((part, i) => {
+        const said = /^(\S+) گفت(?: که)? (.+)$/.exec(part);
+        const body = (said ? said[2] : part).replace(/[.!]+$/, '');
+        const step = readStep(body, { prev: said ? prev || said[1] : prev, names: seen });
+        /* گفته‌ی نقل‌شده تا وقتی کننده محذوف است یا با «و» ادامه دارد همان گوینده را دارد */
+        source = said ? said[1] : (i > 0 || step?.elided ? source : '');
+        if (step) { prev = step.who; seen.add(step.who); } else prev = null;
+        out.push({ part, body, source, step });
+      });
+    }
+    return out;
+  }
+
+  const Z = () => root.StateChains || require('./state-chains.js');
+  const arrow = (a, generic) => `  ← ${generic ? 'پیامد عمومی' : 'زنجیره‌ی محتمل'}: ${a.join(' ← ')} [قاعده]`;
 
   function options(state) {
     const [, verbs, type] = NEEDS[state];
@@ -137,25 +220,35 @@
 
   /* اثر یک رویداد بر حالت‌های فعلی یک نفر */
   function apply(current, step) {
-    if (step.state) return { added: [step.state], removed: [] };
+    const gone = state => ({ state, label: NEEDS[state][0], after: NEEDS[state][3] });
+    extend();
+    /* حالت تازه، متضادش را برمی‌دارد */
+    const against = X().PAIRS.filter(p => p.includes(step.state)).map(p => p[p[0] === step.state ? 1 : 0]);
+    if (step.state) return step.neg ? { added: [], removed: [gone(step.state)] } : { added: [step.state], removed: against.map(gone) };
+    if (step.neg) return { added: [], removed: [] };
     const types = step.object ? typesOf(step.object) : null;
-    const removed = [...current].filter(s => { const [, verbs, type] = NEEDS[s]; return verbs.includes(step.verb) && (!type || types?.has(type)); }).map(state => ({ state, label: NEEDS[state][0], after: NEEDS[state][3] }));
+    const removed = [...current].filter(s => { const [, verbs, type] = NEEDS[s]; /* شستنِ لباس یا ظرف، خودِ آدم را تمیز نمی‌کند */
+      if (s === 'کثیف' && (types?.has('لباس') || types?.has('ظرف'))) return false;
+      return verbs.includes(step.verb) && (!type || types?.has(type)); }).map(gone);
     return { added: CAUSES[step.verb] || [], removed };
   }
 
   function chain(text) {
-    const parts = norm(text).split(/\s*(?:،|؛|\n|←| سپس | بعد )\s*/).filter(Boolean), states = new Map(), log = [];
+    const states = new Map(), log = [];
     const of = who => states.get(who) || states.set(who, new Set()).get(who);
-    for (const part of parts) {
+    for (const { part, step } of readClauses(text)) {
       if (/^چه (کند|کنم|کنی|کنیم|کنید|کنند)[؟?]?$/.test(part)) continue;
-      const step = readStep(part);
-      if (!step) { log.push(`✗ «${part}» را نفهمیدم`); continue; }
+      if (!step) { log.push(/[؟?]$/.test(part) ? `✗ «${part}» پرسش است، رویداد حساب نشد` : `✗ «${part}» را رخدادِ قطعی نفهمیدم`); continue; }
       const mine = of(step.who);
-      if (step.state) { mine.add(step.state); log.push(`حالتِ ${step.who}: ${step.state} [گفته‌شده]`); continue; }
-      log.push(`${step.text} [گفته‌شده]`);
       const { added, removed } = apply(mine, step);
-      for (const { state, label, after } of removed) { mine.delete(state); log.push(`  ← ${label}: ${step.who} احتمالاً ${after} است [استنتاج]`); }
-      for (const state of added) { mine.add(state); log.push(`  ← ${step.who} احتمالاً ${state} است [استنتاج]`); }
+      if (step.state) log.push(`حالتِ ${step.who}: ${step.neg ? 'دیگر ' + step.state + ' نیست' : step.state} [گفته‌شده]`);
+      else log.push(`${step.text} [گفته‌شده]`);
+      for (const { state, label, after } of removed) if (mine.delete(state)) log.push(`  ← ${label}: ${step.who} احتمالاً ${after} است [استنتاج]`);
+      for (const state of added) { mine.add(state); if (!step.state) log.push(`  ← ${step.who} احتمالاً ${state} است [استنتاج]`); }
+      if (!step.neg) {
+        const c = step.state ? Z().state(step.state) : step.verb.includes(' ') ? Z().forVerb(step.verb) : null;
+        if (c) log.push(Array.isArray(c) ? arrow(c, Z().generic(step.state)) : arrow(c.steps, c.generic));
+      }
     }
     for (const [who, mine] of states) for (const state of mine) { const o = options(state); log.push(`پیشنهاد برای ${who} (${state}): ${o.length ? o.join(' یا ') : 'کنشی نمی‌شناسم'}`); }
     return log.join('\n');
@@ -177,6 +270,10 @@
       if (!isVerb(verb)) return out(`«${verb}» را مصدر شناخته‌شده نمی‌دانم.`);
       teach(verb, type, result); return out(`یاد گرفتم: ${verb} + هر «${type}» ← ${result}`);
     }
+    if ((m = /^پیامد\s*[:：]\s*(.+)$/.exec(text))) {
+      const q = m[1].trim(), s = Z().state(q), v = !s && Z().forVerb(q);
+      return out(s ? `**${q}**\n${arrow(s, Z().generic(q))}` : v ? `**${q}**\n${arrow(v.steps, v.generic)}` : `برای «${q}» زنجیره‌ای ندارم.`);
+    }
     if ((m = /^تجزیه\s*[:：]\s*(.+)$/.exec(text))) { const a = analyze(m[1]); return a ? out(a) : out('فعل این جمله را نشناختم.'); }
     if ((m = /^زنجیره\s*[:：]\s*([\s\S]+)$/.exec(text))) return out(chain(m[1]));
     if (/[،,] ?چه (کند|کنم|کنی|کنیم|کنید|کنند)[؟?]?$/.test(text)) {
@@ -190,6 +287,6 @@
     const results = clauses.map(compose);
     return results.every(Boolean) ? out(results.map(render).join('\n\n') + '\n\nاین‌ها ترکیب‌اند، نه خبرِ رخ دادن.') : null;
   }
-  const api = { handle, compose, analyze, conjugate, typesOf, chain, readStep, apply, NEEDS };
+  const api = { handle, compose, analyze, conjugate, typesOf, chain, readStep, readClauses, apply, NEEDS, AFTERS };
   if (node) module.exports = api; else root.Composer = api;
 })(typeof window !== 'undefined' ? window : globalThis);
