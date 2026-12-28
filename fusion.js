@@ -12,7 +12,7 @@
 
   /* ---- زیردستیار ۱: فهم ---- */
   const FOLLOW = /^(?:(?:لطفا )?(?:کمی )?(?:بیشتر(?: توضیح)?(?: بده| بگو)?|توضیح بیشتر(?: بده)?|(?:یک )?مثال(?: بزن| بده)?)|(?:درباره|در مورد)(?: ی)? (?:آن|اون|همین|همان)(?: بیشتر)? (?:بگو|توضیح بده)|(?:کاربرد|مزایا|مزیت|معایب|عیب|انواع|تعریف|مثال)(?:ش| اش|یش| آن| اون| ی آن)(?: ?ها)?(?: (?:چیست|چیه|را بگو|رو بگو))?)$/;
-  const PRONOUN = /(^| )(آن|اون|همان|همین)(ها)?(?= |$)/;
+  const PRONOUN = /(^| )(آنجا|اونجا|ایشان|آن|اون|همان|همین|وی|(?<!(?:من|تو) و )او)(ها)?(?= |$)/;
   const bare = s => norm(s).replace(/[؟?!.]+$/, '').trim();
   function understand(raw, history) {
     const s = bare(raw), users = history.filter(m => m.me).map(m => m.text);
@@ -28,6 +28,19 @@
     return { follow, pronoun, yesno, topic, query, unresolved: (follow || pronoun) && !topic };
   }
 
+  /* ---- مترادف‌ها: از واژه‌نامه‌ی پروژه، فقط تک‌واژه ---- */
+  const SYN = new Map();
+  function setSynonyms(entries) {
+    SYN.clear();
+    const link = (a, b) => { if (a !== b) (SYN.get(a) || SYN.set(a, new Set()).get(a)).add(b); };
+    for (const [word, senses] of entries) {
+      const w = tok(word); if (w.length !== 1 || word.trim().includes(' ')) continue;
+      /* فقط معنی نخست: معنی‌های دور نتیجه‌ی بی‌ربط می‌آورند */
+      for (const part of String(senses[0] || '').split(/[،,]/)) { const t = tok(part); if (t.length === 1 && !part.trim().includes(' ')) { link(w[0], t[0]); link(t[0], w[0]); } }
+    }
+    return SYN.size;
+  }
+
   /* ---- زیردستیار ۲: بازیاب ---- */
   const sentences = docs => docs.flatMap(d => String(d.text).replace(/[\uE000-\uF8FF\u25A0-\u25FF]+/g, '\n').split(/(?<=[.!؟?])\s+|\n{1,}/)
     .map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length >= 12 && x.length <= 600 && !/[؟?]$/.test(x)).map(text => ({ text, src: d.name, kind: d.kind })));
@@ -36,7 +49,11 @@
   function retrieve(corpus, query, { k = 4, min = .6, exclude = '' } = {}) {
     const words = [...new Set(tok(query))];
     if (!words.length || !corpus.length) return { hits: [], cover: 0 };
-    const bm = new S.BM25(corpus.map(c => c.text), tok), first = order(bm.scores(query));
+    const bm = new S.BM25(corpus.map(c => c.text), tok);
+    /* مترادف با وزن کمتر از خود واژه، تا تطبیق دقیق همیشه جلو باشد */
+    const alts = words.flatMap(w => [...(SYN.get(w) || [])]), exact = bm.scores(query);
+    if (alts.length) { const extra = bm.scores(alts.join(' ')); for (let i = 0; i < exact.length; i++) exact[i] += .5 * extra[i]; }
+    const first = order(exact);
     const qg = grams(query);
     const tri = first.slice(0, 80).map(i => { const g = grams(corpus[i].text); let n = 0; for (const x of qg) if (g.has(x)) n++; return [i, n / qg.size]; }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     /* بازخورد شبه‌مرتبط: واژه‌های پرتکرارِ پنج نتیجه‌ی اول */
@@ -49,7 +66,7 @@
     const said = norm(exclude), picked = [];
     let best = 0;
     for (const [i] of fused) {
-      const c = corpus[i], t = new Set(tok(c.text)), cover = words.filter(w => t.has(w)).length / words.length;
+      const c = corpus[i], t = new Set(tok(c.text)), cover = words.reduce((n, w) => n + (t.has(w) ? 1 : [...(SYN.get(w) || [])].some(x => t.has(x)) ? .8 : 0), 0) / words.length;
       if (cover < min || said && said.includes(norm(c.text))) continue;
       if (picked.some(p => [...t].filter(w => p.set.has(w)).length > t.size * .6)) continue;
       picked.push({ ...c, set: t, cover }); best = Math.max(best, cover);
@@ -103,10 +120,11 @@
   }
 
   const command = raw => /^\s*تلفیق\s*[:：]\s*([\s\S]+)$/.exec(raw)?.[1];
-  const api = { understand, retrieve, answer, command };
+  const api = { understand, retrieve, answer, command, setSynonyms };
   if (node) return void (module.exports = api);
 
   root.Fusion = api;
+  root.fetch?.('lex-fa-syn.json').then(r => r.json()).then(d => setSynonyms(d.entries)).catch(() => {});
   root.AGENTS?.add('root', { id: 'fusion', title: 'دستیار تلفیق', words: ['تلفیق|از همه منابع'], tests: [], children: [] });
   for (const [id, title] of [['fusion-understand', 'فهم و رفع ارجاع'], ['fusion-retrieve', 'بازیاب BM25 و RRF'], ['fusion-logic', 'اثبات‌گر'], ['fusion-judge', 'داور و استناد']]) root.AGENTS?.add('fusion', { id, title, words: [], tests: [], children: [] });
 })(typeof window !== 'undefined' ? window : globalThis);

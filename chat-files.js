@@ -91,6 +91,9 @@
         const prompt = (q || 'این تصویر را دقیق توضیح بده.') + (all ? '\n\nمتن فایل پیوست:\n' + all.slice(0, 8000) : '');
         r = await models.generateRemote([{ type: 'text', text: prompt }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))], conversation.recentTurns(10));
         r.steps = ['ارسال تصویر به مدل بینایی'];
+      } else if (all && window.CodeAgent?.wantsInspect(q || '') && items.some(it => /\.(html?|css|js)$/i.test(it.file.name))) {
+        const files = texts.filter(t => /\.(html?|css|js)$/i.test(t.name)).map(t => ({ name: t.name, lang: t.name.split('.').pop().toLowerCase().replace(/^htm$/, 'html'), code: t.text }));
+        r = { text: CodeAgent.summary(CodeAgent.inspect(files)), src: 'کدنویسی', steps: ['ایجنت کد: تحلیل فایل‌های پیوست'] };
       } else if (all && doc && !pdf && !texts.some(t => t.image)) {
         r = await docs.textFile(texts.map(t => t.name).join('، '), all, doc.to);
       } else if (all && q && window.Reader && (window.Reader.setFile(texts.map(t => t.name).join('، '), all), r = await window.Reader.handle(q))) {

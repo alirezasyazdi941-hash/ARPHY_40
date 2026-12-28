@@ -35,6 +35,8 @@
         if (danger) { publish(danger, u.text); return; }
         const tool = await root.Tools?.handle(u.text);
         if (tool) { publish(tool, u.text); return; }
+        const direct = root.CodeAgent?.handle(u.text) || root.Understand?.handle(u.text);
+        if (direct) { publish(direct, u.text); if (direct.art) openArt(direct.art); return; }
         const hub = root.DialogHub, pre = hub?.before(u.text) || {};
         if (pre.reply) { publish(pre.reply, u.text); return; }
         if (pre.q) q = pre.q;
@@ -53,24 +55,36 @@
           return { done: { text: 'جوابی برای این پیام پیدا نکردم.', src: 'نمی‌دانم', unknown: true } };
         };
         const M = typeof Modes === 'undefined' ? null : Modes;
-        const parts = M ? M.split(q) : [q];
+        const plan = root.Coordinator?.plan(q);
+        const parts = plan ? plan.tasks : M ? M.split(q) : [q];
         const results = [];
+        let previousArt = null;
         for (const part of parts) {
-          let r = await run(part, parts.length > 1 ? part : said);
-          if (M && r.done.src === 'نمی‌دانم' && M.isQuestion(part)) {
+          const next = plan && root.Coordinator.followUp(part, previousArt);
+          let r;
+          if (next) r = { out: { reply: next }, done: next };
+          else try { r = await run(part, parts.length > 1 ? part : said); }
+          catch (e) {
+            if (!plan) throw e;
+            r = { done: { text: 'خطا: ' + e.message, src: 'خطا', steps: [] } };
+          }
+          if (M && !next && r.done.src === 'نمی‌دانم' && M.isQuestion(part)) {
             const w = await run('عمیق: ' + part, 'عمیق: ' + part);
             if (w.done.links?.length) { w.done.steps = ['حالت خودکار: اینترنت', ...(w.done.steps || [])]; r = w; }
           }
           results.push(r);
+          previousArt = r.out?.reply?.art || previousArt;
         }
-        let done = results.length > 1 ? M.join(results.map(r => r.done)) : results[0].done;
+        const replies = results.map(r => ({ ...r.done, art: r.out?.reply?.art }));
+        let done = plan ? root.Coordinator.report(plan, replies) : results.length > 1 ? M.join(results.map(r => r.done)) : results[0].done;
         if (typeof Natural !== 'undefined') done = Natural.clarify(done);
         if (f.hello && !/^سلام/.test(done.text)) done = { ...done, text: 'سلام 👋 ' + done.text };
         if (root.Agent) done = await root.Agent.improve(u.text, done);
         if (hub) done = hub.after(u.text, q, done, pre.note);
         publish(typeof Tone === 'undefined' || done.src === 'اینترنت' ? done : Tone.apply(done, u.text), u.text);
         root.dispatchEvent?.(new CustomEvent('aylm-reply', { detail: done.text }));
-        results.forEach(r => r.out?.art && openArt(r.out.reply.art));
+        if (plan) { const art = root.Coordinator.mergeArts(results.map(r => r.out?.art && r.out.reply)); if (art) openArt(art); }
+        else results.forEach(r => r.out?.art && openArt(r.out.reply.art));
       } catch (e) {
         // خطا نباید کادر پیام را قفل نگه دارد
         console.error(e);

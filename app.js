@@ -11,7 +11,7 @@
     set(k, v) { try { localStorage.setItem('aylm.' + k, JSON.stringify(v)); } catch {} }
   };
   const showStatus = st => {
-    $('mode').textContent = st.modeText + ' · نسخه ۴۷';
+    $('mode').textContent = st.modeText + ' · نسخه ۴۹';
     $('mstat').textContent = st.modelLabel;
   };
 
@@ -115,6 +115,14 @@
   });
   const settings = ChatSettings.init({ $, ls, memory: memoryManager, models, bot, learner, updateMode });
 
+  /* خودبهبودی خودکار: هر ۲۵ جواب، در زمان بیکاری یک دور تمرین و تنظیم؛ تغییرِ بدتر پذیرفته نمی‌شود */
+  let replies = 0;
+  window.addEventListener('aylm-reply', () => {
+    if (++replies % 25) return;
+    (window.requestIdleCallback || setTimeout)(() => {
+      try { SelfImprove.cycle(); memoryManager.recordEvent('self_improve', { replies }); } catch (e) { console.warn('self-improve', e); }
+    });
+  });
   OCR.mount($('ocr'), () => BOOK.rereadEmpty(book.say()));
 
   /* ---- کادر پیام ---- */

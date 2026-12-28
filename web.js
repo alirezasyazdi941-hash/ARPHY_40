@@ -101,6 +101,15 @@
     return r && /^\*\*(بله|نه)\./.test(r.text) ? { ...r, premises } : null;
   }
 
+  /* موضوع جست‌وجو: واژه‌های درخواست («لطفاً درباره‌ی … توضیح بده») به موتور جست‌وجو فرستاده نمی‌شود */
+  function topicOf(arg) {
+    const t = String(arg).replace(/[؟?!.]+\s*$/g, '').replace(/^\s*(?:لطفا[ًا]?\s+|میشه\s+|می‌شود\s+|برا(?:ی)?م\s+)+/g, '')
+      .replace(/^(?:ایا|آیا)\s+/, '').replace(/^(?:درباره|در مورد|راجع ?به)(?:[\u200c ]?ی)?\s+/, '')
+      .replace(/\s+(?:را\s+|رو\s+)?(?:برا(?:ی)?م\s+)?(?:توضیح (?:بده|دهید)|معرفی کن|بگو|جست ?و ?جو کن|جستجو کن|پیدا کن|سرچ کن)$/, '')
+      .replace(/\s+(?:چیست|چیه|کیست|کیه|است|کجاست|یعنی چه|یعنی چی)$/, '').trim();
+    return t || String(arg).trim();
+  }
+
   /* ---- ۳) دستورها ---- */
   const COMMAND = /^\s*(عمیق|وب|جستجو در وب|جست‌وجو|اینترنت|بخوان|استنتاج)\s*:\s*([\s\S]+)$/;
   const BARE = /^\s*(https?:\/\/\S+)\s*(.*)$/;
@@ -124,7 +133,7 @@
         const found = answerFrom(page, arg);
         return reply('با قطعیت نمی‌توانم نتیجه بگیرم.' + (found ? ' مرتبط‌ترین متن:\n\n' + found.text : ''), ['جمله‌های قابل تجزیه برای اثبات کافی نبود', note], page);
       }
-      const topic = arg.replace(/[؟?]/g, '').replace(/^(ایا|آیا) /, '').replace(/\s+(چیست|چیه|کیست|است|کجاست)$/, '').trim();
+      const topic = topicOf(arg);
       let docs = cmd === 'عمیق' ? await deep(topic) : await wiki(topic, /[\u0600-\u06FF]/.test(topic) ? 'fa' : 'en');
       if (!/فیلم|movie|film/.test(topic)) { const d = docs.filter(x => !/\((فیلم|film)\)/.test(x.name)); if (d.length) docs = d; }
       if (!docs.length) return reply('در ویکی‌پدیا چیزی پیدا نکردم. اگر نشانی صفحه را داری بنویس: بخوان: https://…', ['جست‌وجوی ویکی‌پدیا بی‌نتیجه بود']);
@@ -134,6 +143,6 @@
       return reply((proved ? proved.text.replace('از مقدمه‌ها', 'از جمله‌های صفحه') + '\n\n' : '') + found.text, [cmd === 'عمیق' ? 'جستجوی عمیق (ویکی فارسی و انگلیسی، وب، حافظه)' : 'جست‌وجو در ویکی‌پدیا', `خواندن ${docs.length} صفحه`, 'بازیابی معنایی و استخراج جمله‌ها', ...(proved ? proved.premises.map(s => 'مقدمه: ' + s) : []), note], docs);
     } catch (e) { return reply('نشد: ' + (e.name === 'AbortError' ? 'پاسخ خیلی طول کشید' : e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'ارتباط برقرار نشد؛ اینترنت یا VPN را بررسی کن' : e.message), ['درخواست اینترنتی ناموفق']); }
   }
-  const api = { setup, match, run, read, wiki, infer, answerFrom, safeURL };
+  const api = { setup, match, run, read, wiki, infer, answerFrom, safeURL, topicOf };
   if (node) module.exports = api; else root.WEB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
