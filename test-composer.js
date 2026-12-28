@@ -1,0 +1,36 @@
+// node test-composer.js
+const assert = require('assert'), C = require('./composer.js'), K = require('./know.js');
+const a = C.handle('آب + خوردن و علی +رفتن').text; console.log(a);
+assert(a.includes('سیراب شدن') && a.includes('علی رفت'));
+const r = C.compose(['علی', 'آب', 'خوردن']);
+assert.equal(r.sentence, 'علی آب خورد'); assert.equal(r.effect, 'سیراب شدن'); assert.equal(r.forms['حال'], 'علی آب می‌خورد');
+assert.equal(C.compose(['سارا', 'مدرسه', 'رفتن']).sentence, 'سارا به مدرسه رفت');
+assert.equal(C.compose(['علی', 'آمدن']).forms['منفی'], 'علی نیامد');
+assert.equal(C.compose(['آ', 'ب']).word, 'آب');
+assert(C.compose(['نان', 'رفتن']).error);
+/* تعمیم به واژه‌ی تازه */
+assert.equal(C.compose(['دوغاب', 'نوشیدن']).effect, null);
+K.handle('دانش: دوغاب یک مایع است.');
+assert.equal(C.compose(['دوغاب', 'نوشیدن']).effect, 'سیراب شدن');
+C.handle('اثر: خوردن + دارو = بهبود یافتن');
+assert.equal(C.compose(['قرص', 'خوردن']).effect, 'بهبود یافتن');
+assert(C.handle('تجزیه: علی آب خورد').text.includes('کننده'));
+for (const q of ['۲+۲', '2 + 3 چند می‌شود', 'سی++ چیست', 'علی + رضا']) assert.equal(C.handle(q), null, q);
+console.log('composer: OK');
+const present = { رفتن: 'می‌رود', آمدن: 'می‌آید', گفتن: 'می‌گوید', شستن: 'می‌شوید', خوردن: 'می‌خورد', دویدن: 'می‌دود', خریدن: 'می‌خرد', خوابیدن: 'می‌خوابد', دیدن: 'می‌بیند', داشتن: 'دارد' };
+for (const [v, p] of Object.entries(present)) assert.equal(C.conjugate(v).present, p, v);
+console.log('صرف حال: OK');
+assert.equal(C.compose(['من', 'آب', 'خوردن']).sentence, 'من آب خوردم');
+assert.equal(C.compose(['ما', 'مدرسه', 'رفتن']).forms['حال'], 'ما به مدرسه می‌رویم');
+assert.equal(C.compose(['تو', 'آمدن']).forms['حال'], 'تو می‌آیی');
+assert.equal(C.compose(['آنها', 'آمدن']).forms['آینده'], 'آنها خواهند آمد');
+const ch = C.handle('زنجیره: علی دوید، علی آب خورد').text; console.log(ch);
+assert(/رفع تشنگی/.test(ch) && /پیشنهاد برای علی \(خسته\)/.test(ch) && !/پیشنهاد برای علی \(تشنه\)/.test(ch));
+assert(/آب خوردن/.test(C.handle('علی تشنه است، چه کند؟').text));
+const has = (q, re) => assert(re.test(C.handle(q).text), q + ' => ' + C.handle(q).text);
+has('زنجیره: ما گرسنه‌ایم، ما نان خوردیم', /رفع گرسنگی/);
+has('زنجیره: من تشنه‌ام، آب خوردم', /رفع تشنگی/);
+has('من خسته‌ام، چه کنم؟', /خوابیدن/);
+has('زنجیره: علی تشنه است، علی نان خورد', /پیشنهاد برای علی \(تشنه\)/);
+assert.equal(C.handle('امتحان دارم، چه کنم؟'), null);
+console.log('زنجیره: OK');
