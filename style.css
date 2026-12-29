@@ -22,6 +22,8 @@ details{margin-top:6px;font-size:13px;color:var(--mut)}summary{cursor:pointer;pa
 footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom))}
 #chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 #chips button{min-height:36px;font-size:13px;white-space:nowrap;flex:none;border-radius:99px}
+#suggest{display:flex;gap:6px;padding:0 2px 6px;overflow-x:auto}#suggest[hidden]{display:none}
+#suggest button{flex:1;min-width:0;min-height:34px;font-size:14px;white-space:nowrap;border-radius:12px}
 #form{display:flex;align-items:flex-end;gap:6px;border-radius:26px;padding:4px}
 #inp{flex:1;background:none;border:0;outline:0;color:var(--tx);font:inherit;resize:none;max-height:140px;padding:9px 12px}
 #send{border-radius:50%;border:0;background:linear-gradient(135deg,var(--c2),var(--c3));font-size:20px;padding:0}

@@ -62,7 +62,7 @@
     let d = done;
     if (d.src === 'نمی‌دانم') {
       const p = classify(current(), raw);
-      if (NAMES[p.label] && p.margin > .25 && p.known > .35) d = reply(NAMES[p.label], `حدس آموخته: ${p.label}. اگر غلط است بنویس «برچسب: عادی»`);
+      if (NAMES[p.label] && p.label !== 'تشکر' && p.margin > .8 && p.known > .75) d = reply(NAMES[p.label], `حدس آموخته: ${p.label}. اگر غلط است بنویس «برچسب: عادی»`);
     }
     const out = after(raw, q, d, note);
     return load().count >= 30 ? { ...out, text: out.text + '\n\n' + sleep() } : out;

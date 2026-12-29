@@ -77,6 +77,8 @@
       lm.effectiveCtx = loaded.effectiveCtx || maxCtx;
       lm.ready = true; lm.msg = '';
       notify();
+      /* پیکره‌ی درسنامه برای توزیع توکن بعدی؛ اگر نشد، مدل بدون آن کار می‌کند */
+      if (root.CHUNKS?.length) call({ cmd: 'background', texts: root.CHUNKS.map(c => c.text) }).catch(() => {});
     }
 
     async function startMini() {
@@ -145,8 +147,14 @@
         text: r.text || 'مدل جوابی تولید نکرد.',
         src: 'مدل خودم',
         contextInfo: ci,
-        steps: [sourceText ? `بازیابی ${packed ? packed.sourceCount + ' ' : ''}منبع` : 'بدون منبع', ctxNote, 'تولید روی همین دستگاه با model.bin']
+        steps: [sourceText ? `بازیابی ${packed ? packed.sourceCount + ' ' : ''}منبع` : 'بدون منبع', ctxNote, ...(ci?.confidence != null ? [`میانگین احتمال توکن‌های انتخاب‌شده: ${Math.round(ci.confidence * 100)}٪ (نشانه‌ی روانی، نه تضمین درستی)`] : []), 'تولید روی همین دستگاه با model.bin']
       };
+    }
+
+    /** توزیع احتمال توکن بعدی برای متن داده‌شده */
+    async function nextTokens(text, k = 5) {
+      if (!lm.ready) throw Error('مدل هنوز بارگذاری نشده است');
+      return (await call({ cmd: 'dist', text, k })).dist;
     }
 
     async function generateRemote(last, recentTurns = []) {
@@ -194,7 +202,7 @@
 
     return {
       init, startModel, startMini, stopModel, saveCustomModel, removeCustomModel,
-      generateLocal, generateRemote, packContext,
+      generateLocal, generateRemote, nextTokens, packContext,
       getContextBudget, setContextBudget, getConfig, setConfig,
       isOnlyLocal, setOnlyLocal, getLam, setLam, getStatus
     };

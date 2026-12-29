@@ -11,7 +11,7 @@
     set(k, v) { try { localStorage.setItem('aylm.' + k, JSON.stringify(v)); } catch {} }
   };
   const showStatus = st => {
-    $('mode').textContent = st.modeText + ' · نسخه ۵۷';
+    $('mode').textContent = st.modeText + ' · نسخه ۶۱';
     $('mstat').textContent = st.modelLabel;
   };
 
@@ -136,9 +136,15 @@
       queue.push(v); $('inp').value = ''; grow(); meter(); return;
     }
     $('inp').value = ''; grow();
+    suggest.learn(v); suggest.hide();
     chat.send(v);
   };
   $('inp').oninput = grow;
+  const suggest = Suggest.mount({
+    box: $('suggest'), input: $('inp'), onFill: () => { grow(); $('inp').focus(); },
+    base: () => [...(window.CHUNKS || []).map(c => c.text), ...KB.map(e => e.a)],
+    mine: () => conversation.getMessages().filter(m => m.me).map(m => m.text)
+  });
   $('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('form').requestSubmit(); } };
   ChatChips.mount($('chips'), { fill, send: chat.send });
   $('new').onclick = () => {

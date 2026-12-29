@@ -40,6 +40,9 @@
         const hub = root.DialogHub, pre = hub?.before(u.text) || {};
         if (pre.reply) { publish(pre.reply, u.text); return; }
         if (pre.q) q = pre.q;
+        const agent = !pre.q && await root.Orchestra?.handle(u.text);
+        if (agent?.rewrite) q = pre.q = agent.rewrite;
+        else if (agent) { publish(hub ? hub.after(u.text, q, agent) : agent, u.text); return; }
         const natural = !pre.q && typeof Natural !== 'undefined' && Natural.reply(u.text);
         if (natural) { publish(hub ? hub.after(u.text, q, natural) : natural, u.text); root.dispatchEvent?.(new CustomEvent('aylm-reply', { detail: natural.text })); return; }
         const src = await sources();
@@ -80,6 +83,7 @@
         if (typeof Natural !== 'undefined') done = Natural.clarify(done);
         if (f.hello && !/^سلام/.test(done.text)) done = { ...done, text: 'سلام 👋 ' + done.text };
         if (root.Agent) done = await root.Agent.improve(u.text, done);
+        if (root.Persona) done = await root.Persona.improve(u.text, done);
         if (hub) done = hub.after(u.text, q, done, pre.note);
         publish(typeof Tone === 'undefined' || done.src === 'اینترنت' ? done : Tone.apply(done, u.text), u.text);
         root.dispatchEvent?.(new CustomEvent('aylm-reply', { detail: done.text }));

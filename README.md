@@ -82,6 +82,16 @@ GitHub Pages، بدون build. آزمون‌ها: `for f in test*.js; do node "$
 
 ## تاریخچه‌ی نسخه‌ها · Version history
 
+### نسخه ۵۸ · v58
+| تغییر · Change | دلیل · Reason |
+|---|---|
+| توزیع توکن بعدی (next-token.js): مدل عصبی + حافظه‌ی همین متن + n-gram پیکره · Next-token distribution | مدل کوچک به‌تنهایی روی متن ندیده ضعیف پیش‌بینی می‌کند · The small model alone predicts unseen text poorly |
+| رمزگشایی با منبع از همین توزیع استفاده می‌کند؛ دستور «بعدی: …»؛ پیشنهاد واژه بالای کادر پیام · Used in source-backed decoding, a command and autocomplete | جواب وفادارتر به منبع و تایپ کمتر · More faithful answers, less typing |
+| استنتاج ترکیبی (derive.js): «کشف: …» و «فرمول: …» · Cross-source inference and formula solving | نتیجه‌ای که در هیچ منبعی تنها نیست، با اثبات و منبع · New conclusions with proof and provenance |
+| توقف حلقه‌ی تکرار مدل و نمایش متن منبع · Repetition loops are cut | «هوش مصنوعی چیست؟» یک سطر را بارها تکرار می‌کرد · One line was repeated over and over |
+
+سنجش · Evaluation: بخش ۴-د در RESEARCH.md.
+
 ### نسخه ۳۸ · v38
 | تغییر · Change | دلیل · Reason |
 |---|---|

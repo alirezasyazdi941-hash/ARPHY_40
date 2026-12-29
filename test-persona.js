@@ -1,0 +1,10 @@
+const assert = require('assert'), P = require('./persona.js');
+const phone = history => { P.reset(); for (let i = 0; i < 10; i++) for (const [q, src, r] of history) { P.used(src); P.learn(q, src, r); } return P.probs('هوش مصنوعی و آینده‌اش'); };
+const sci = phone([['این مقاله را خلاصه کن', 'خلاصه', 1], ['نظریه بازی در هوش مصنوعی', 'درسنامه', 1], ['هوش مصنوعی و آینده', 'گفتگو', -.5]]);
+const chat = phone([['امروز حوصله ندارم', 'گفتگو', 1], ['هوش مصنوعی دوست داری', 'هم‌صحبت', 1], ['آینده را دوست دارم', 'درسنامه', -.5]]);
+const show = p => p.slice(0, 3).map(([n, v]) => n + ' ' + Math.round(v * 100) + '%').join(' | ');
+console.log('گوشی پدر :', show(sci)); console.log('گوشی فرزند:', show(chat));
+assert.strictEqual(sci[0][0], 'پژوهشگر'); assert.strictEqual(chat[0][0], 'گپ‌زن');
+P.reset(); P.learn('یک تابع', 'کدنویسی', 1); const a = Object.fromEntries(P.probs('یک تابع'))['کدنویس'];
+P.learn('یک تابع', 'کدنویسی', -1); assert(Object.fromEntries(P.probs('یک تابع'))['کدنویس'] < a, 'امتیاز منفی باید وزن را کم کند');
+console.log('persona: OK');

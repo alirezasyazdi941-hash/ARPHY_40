@@ -13,6 +13,26 @@
       return agent(ChatIntents.reply(raw));
     }
 
+    /** «کشف: …» و «فرمول: …» نتیجه‌ی تازه از ترکیب داده‌ها؛ «بعدی: …» توزیع توکن بعدی */
+    async function derive({ raw }) {
+      const reply = window.Derive?.command(raw, fusionData());
+      if (reply) return { reply, finish: 'web' };
+      const m = /^\s*بعدی\s*[:：]\s*([\s\S]*\S)/.exec(raw);
+      if (!m) return null;
+      const wait = view.wait('…');
+      try {
+        const d = await models.nextTokens(m[1]);
+        const pct = p => (p * 100).toLocaleString('fa', { maximumFractionDigits: 1 }) + '٪';
+        return { reply: {
+          text: 'محتمل‌ترین واژه‌های بعدی:\n' + d.words.map(w => `• ${w.word} — ${pct(w.p)}`).join('\n') + '\n\nاین احتمالِ «ادامه‌ی متن» است، نه درستیِ آن.',
+          src: 'توزیع توکن',
+          steps: [`تردید توزیع: ${pct(d.uncertainty)}`, 'وزن کارشناس‌ها: ' + Object.entries(d.weights).map(([k, v]) => `${k} ${pct(v)}`).join('، ')]
+        }, finish: 'web' };
+      } catch (e) {
+        return { reply: { text: 'توزیع ساخته نشد: ' + e.message, src: 'خطا', steps: [] }, finish: 'web' };
+      } finally { wait.remove(); }
+    }
+
     /** مغز: فهم نیت، رأی دستیارها و اجرای فقط برگزیده‌ها. اگر کسی مطمئن نبود، زنجیرهٔ کامل ادامه می‌دهد */
     async function experts({ raw }) {
       const key = s => HYB.norm(String(s).replace(/[؟?!.]/g, '')).trim();
@@ -165,7 +185,8 @@
             try {
               const multi = h.candidates || [{ name: h.evidence?.sourceName || 'درسنامه', text: h.text }];
               const w = await runLocal(q, h.text, h.text, multi);
-              if (w.text && !/^مدل جوابی/.test(w.text)) {
+              /* مدلی که به حلقه افتاده، متن منبع را بهتر از خودش می‌گوید */
+              if (w.text && !w.contextInfo?.looped && !/^مدل جوابی/.test(w.text)) {
                 h.text = w.text;
                 h.src = 'مدل خودم + حافظه';
                 h.contextInfo = w.contextInfo;
@@ -183,6 +204,8 @@
         catch (e) { r = { text: 'به مدل بزرگ وصل نشدم (' + e.message + '). آدرس، کلید یا اینترنت را چک کن.', src: 'خطا', steps: ['درخواست ناموفق'] }; }
         w.remove();
       }
+      /* زنجیره نتیجه نگرفت: شاید از کنار هم گذاشتن گفته‌ها و منبع‌ها اثبات شود */
+      if (!command && (!r || r.unknown || /نمی[\s\u200c]*شود نتیجه|نتیجه نمی/.test(r.text || ''))) r = window.Derive?.fallback(q, fusionData()) || r;
       /* آخرین تلاش: شاید روتر زیربخشی بشناسد که زنجیره به آن نرسیده */
       if (r?.unknown && !command) r = window.Hub?.dispatch(q) || r;
       return { reply: r, finish: 'main' };
@@ -223,7 +246,7 @@
       return reply ? { reply, finish: 'agent', art: !!reply.art } : null;
     }
 
-    return [hub, paragraph, documents, paste, greeting, recall, study, advisor, reader, fusion, experts, planner, assistants, why, basics, web, reasoning];
+    return [hub, derive, paragraph, documents, paste, greeting, recall, study, advisor, reader, fusion, experts, planner, assistants, why, basics, web, reasoning];
   }
 
   root.ChatSteps = { create };

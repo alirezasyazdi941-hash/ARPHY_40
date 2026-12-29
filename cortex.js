@@ -5,12 +5,12 @@
   const A = typeof module !== 'undefined' && module.exports ? require('./anatomy.js') : root.Anatomy;
   // [اندام، آیا خطایش را می‌شود رد کرد؟]  دستورهای صریح (وب، ترجمه) خطا را نشان می‌دهند
   const ROUTES = {
-    hub: ['thalamus'],
+    derive: ['logic'], hub: ['thalamus'],
     documents: ['language'], paste: ['vision'], greeting: ['prosody'], study: ['memory'], advisor: ['frontal'], recall: ['memory', true], reader: ['vision'], fusion: ['memory', true],
     experts: ['thalamus', true], planner: ['frontal', true], assistants: ['motor'], why: ['logic', true],
     basics: ['heart', true], web: ['heart'], reasoning: ['logic']
   };
-  const BY_SRC = { ریاضی: 'math', منطق: 'logic', کدنویسی: 'motor', 'دستیار پاراگراف': 'discourse', مشاور: 'frontal', مترجم: 'language', 'دستور زبان': 'language', 'مترادف و متضاد': 'language', اینترنت: 'heart', 'حافظه گفتگو': 'memory' };
+  const BY_SRC = { 'استنتاج ترکیبی': 'logic', 'توزیع توکن': 'language', ریاضی: 'math', منطق: 'logic', کدنویسی: 'motor', 'دستیار پاراگراف': 'discourse', مشاور: 'frontal', مترجم: 'language', 'دستور زبان': 'language', 'مترادف و متضاد': 'language', اینترنت: 'heart', 'حافظه گفتگو': 'memory' };
   const MAP = /^\s*(آناتومی|نقشه(?:‌| )?ی? ?(مغز|بدن))\s*[؟?]?\s*$/;
 
   function wire(steps, log = (...a) => console.warn(...a)) {

@@ -1,5 +1,17 @@
 /* Alireza Yazdi LM — in-browser inference with Extended Context (>384 via Linear Position Interpolation + Attention Sink + Dynamic KV Cache) */
 let M = null;
+/* توزیع توکن بعدی (next-token.js): n-gram پیکره‌ی درسنامه در کنار مدل عصبی */
+if (typeof NextToken === 'undefined' && typeof importScripts === 'function') importScripts('next-token.js');
+let BG = null;
+const BG_WEIGHT = .4;
+function setBackground(texts) {
+  BG = null;
+  if (typeof NextToken === 'undefined' || !texts || !texts.length) return 0;
+  const lm = NextToken.ngram({ order: 3 });
+  for (const t of texts) lm.observe([M.meta.bos, ...encode(t)]);
+  BG = lm;
+  return lm.size;
+}
 const DEFAULT_MAX_CTX = 2048;
 const HARD_MAX_CTX = 4096;
 const SINK_TOKENS = 16;
@@ -182,23 +194,40 @@ function memDist(memIds, out, eos) {
   return out.length ? null : { dist: new Map([[memIds[0], 1]]), n: 1, k: 0, start: true };
 }
 
-function pick(lg, temp, seen, md, lam) {
+function pick(lg, temp, seen, md, lam, hist) {
   for (const id of seen) lg[id] = lg[id] > 0 ? lg[id] / 1.15 : lg[id] * 1.15;
   lg[M.meta.bos] = -1e30;
   const tt = temp > 0 ? temp : 1, p = new Float64Array(lg.length); let mx = -Infinity, z = 0;
   for (let i = 0; i < lg.length; i++) if (lg[i] > mx) mx = lg[i];
   for (let i = 0; i < lg.length; i++) { p[i] = Math.exp((lg[i] - mx) / tt); z += p[i]; }
   for (let i = 0; i < p.length; i++) p[i] /= z;
+  /* فقط وقتی متن منبع در کار است (سنجیده‌شده در eval-decoding.js) */
+  if (BG && hist && lam > 0) {
+    const bg = BG.dense(hist, p.length);
+    bg[M.meta.bos] = 0;
+    for (let i = 0; i < p.length; i++) p[i] = (1 - BG_WEIGHT) * p[i] + BG_WEIGHT * bg[i];
+  }
   if (md && lam > 0) {
     const l = Math.min(.95, lam * (md.start ? .5 : LAM[md.k]) / .8);
     for (let i = 0; i < p.length; i++) p[i] *= 1 - l;
     for (const [t, c] of md.dist) p[t] += l * c / md.n;
   }
   const top = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, 40);
+  pick.last = p;
   if (temp <= 0) return top[0];
   let u = Math.random() * top.reduce((a, i) => a + p[i], 0);
   for (const i of top) if ((u -= p[i]) <= 0) return i;
   return top[0];
+}
+
+/* حلقه‌ی تکرار: اگر دمِ خروجی دو بار پشت‌سرهم تکرار شده باشد، طول آن دوره */
+function loopLength(out) {
+  for (let n = 4; n <= 48 && 2 * n <= out.length; n++) {
+    let same = true;
+    for (let i = 1; i <= n && same; i++) same = out[out.length - i] === out[out.length - n - i];
+    if (same) return n;
+  }
+  return 0;
 }
 
 function applySinkWindow(ids, room) {
@@ -224,10 +253,15 @@ function generate(prompt, maxNew, temp, emit, mem, lam, maxCtx) {
   let lg = null, pos = 0;
   for (; pos < ids.length; pos++) lg = step(ids[pos], pos, pos === ids.length - 1, activeSpan);
   const out = [], dec = new TextDecoder();
+  let logp = 0, counted = 0, looped = false;
+  const confidence = () => counted ? +Math.exp(logp / counted).toFixed(3) : null;
   while (out.length < outBudget && pos < M.C) {
-    const t = pick(lg, temp, out.slice(-48), memDist(memIds, out, M.meta.eos), lam);
+    const t = pick(lg, temp, out.slice(-48), memDist(memIds, out, M.meta.eos), lam, memIds ? ids.slice(-3).concat(out.slice(-3)).slice(-3) : null);
+    logp += Math.log(Math.max(pick.last[t], 1e-12)); counted++;
     if (t === M.meta.eos) break;
     out.push(t);
+    const cycle = loopLength(out);
+    if (cycle) { out.length -= cycle; looped = true; break; }
     let text = dec.decode(new Uint8Array(out.flatMap(i => M.bytes[i] || [])));
     const cut = text.search(/\n?(پرسش:|منبع:)/);
     if (cut >= 0) {
@@ -239,6 +273,8 @@ function generate(prompt, maxNew, temp, emit, mem, lam, maxCtx) {
           promptTokens: rawIds.length,
           usedTokens: pos + 1,
           outputTokens: out.length,
+          confidence: confidence(),
+          looped,
           truncated: win.truncated,
           mode: activeSpan > M.nativeCtx ? 'interpolated-sink-window' : 'native'
         }
@@ -255,10 +291,62 @@ function generate(prompt, maxNew, temp, emit, mem, lam, maxCtx) {
       promptTokens: rawIds.length,
       usedTokens: pos,
       outputTokens: out.length,
+          confidence: confidence(),
+          looped,
       truncated: win.truncated,
       mode: activeSpan > M.nativeCtx ? 'interpolated-sink-window' : 'native'
     }
   };
+}
+
+/* توزیع احتمال توکن بعدی برای یک متن: آمیزه‌ی تطبیقی مدل عصبی، حافظه‌ی همین متن و پیکره.
+   وزن‌ها روی ۴۸ توکن آخر یاد گرفته می‌شوند. */
+function distribution(text, k = 5) {
+  const all = [M.meta.bos, ...encode(text)];
+  const ids = all.slice(-(M.nativeCtx - 12));
+  const V = M.T.wte.rows, cache = NextToken.ngram({ order: 4 });
+  const experts = ['مدل', 'همین متن'].concat(BG ? ['پیکره'] : []);
+  const mixer = NextToken.mixer(experts.length);
+  const hist = [], from = Math.max(0, ids.length - 48);
+  const at = (lg) => {
+    const list = [NextToken.softmax(lg), cache.dense(hist, V)];
+    if (BG) list.push(BG.dense(hist, V));
+    return list;
+  };
+  let now;
+  const span = M.nativeCtx;
+  ids.forEach((t, pos) => {
+    cache.add(hist, t); hist.push(t);
+    const lg = step(t, pos, pos >= from, span);
+    if (!lg) return;
+    now = at(lg);
+    if (pos + 1 < ids.length) mixer.update(now.map(d => d[ids[pos + 1]]));
+  });
+  const p = mixer.mix(now);
+  p[M.meta.bos] = 0; p[M.meta.eos] = 0;
+  const z = p.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < p.length; i++) p[i] /= z;
+  const uncertainty = NextToken.uncertainty(p);
+  const weights = Object.fromEntries(mixer.weights().map((w, i) => [experts[i], +w.toFixed(3)]));
+  /* هر توکن تا مرز واژه ادامه داده می‌شود تا پیشنهاد خوانا باشد */
+  const dec = new TextDecoder(), str = a => dec.decode(new Uint8Array(a.flatMap(i => M.bytes[i] || [])));
+  const words = new Map();
+  for (const c of NextToken.best(p, k * 3)) {
+    const out = [c.token];
+    let pos = ids.length;
+    hist.length = ids.length;
+    hist.push(c.token);
+    let lg = step(c.token, pos++, true, span);
+    for (let n = 0; n < 8 && pos < ids.length + 11; n++) {
+      const q = mixer.mix(at(lg)), next = NextToken.best(q, 1)[0].token;
+      if (next === M.meta.eos || next === M.meta.bos || /^[\s.،؛:!؟?]/.test(str([next]))) break;
+      out.push(next); hist.push(next);
+      lg = step(next, pos++, true, span);
+    }
+    const word = str(out).replace(/\uFFFD+/g, '').trim();
+    if (word) words.set(word, (words.get(word) || 0) + c.p);
+  }
+  return { words: [...words].sort((a, b) => b[1] - a[1]).slice(0, k).map(([word, prob]) => ({ word, p: +prob.toFixed(4) })), uncertainty: +uncertainty.toFixed(3), weights };
 }
 
 onmessage = e => {
@@ -270,6 +358,8 @@ onmessage = e => {
       const res = generate(d.prompt, d.max, d.temp, t => postMessage({ id: d.id, partial: t }), d.mem, d.lam, d.maxCtx);
       postMessage({ id: d.id, ok: true, text: res.text, contextInfo: res.contextInfo });
     }
+    else if (d.cmd === 'background') postMessage({ id: d.id, ok: true, size: setBackground(d.texts) });
+    else if (d.cmd === 'dist') postMessage({ id: d.id, ok: true, dist: distribution(d.text, d.k) });
     else if (d.cmd === 'encode') postMessage({ id: d.id, ok: true, ids: encode(d.text) });
     else if (d.cmd === 'logits') {
       const span = Math.max(M.nativeCtx, d.ids.length);
