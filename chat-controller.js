@@ -25,6 +25,14 @@
       return msg;
     }
 
+    /* استدلال مسئله، با همان سطر «مسیر مغز» که بقیه‌ی جواب‌ها دارند */
+    function comprehend(text) {
+      const r = root.Comprehend?.solve(text), A = root.Anatomy;
+      if (!r || !A) return r || null;
+      const o = A.byId(r.src === 'ریاضی' ? 'math' : 'logic');
+      return { ...r, steps: [...r.steps, `مسیر مغز: ${o.title} (${A.SIDES[o.side]})`] };
+    }
+
     async function answer(text) {
       view.clearHero();
       const { msg: u, resolved, followed } = conversation.addUser(text);
@@ -35,7 +43,7 @@
         if (danger) { publish(danger, u.text); return; }
         const tool = await root.Tools?.handle(u.text);
         if (tool) { publish(tool, u.text); return; }
-        const direct = root.Know?.handle(u.text) || root.Composer?.handle(u.text) || root.StateLog?.handle(u.text) || root.StateAuto?.handle(u.text) || root.CodeAgent?.handle(u.text) || root.Understand?.handle(u.text);
+        const direct = root.Know?.handle(u.text) || comprehend(u.text) || root.Composer?.handle(u.text) || root.StateLog?.handle(u.text) || root.StateAuto?.handle(u.text) || root.CodeAgent?.handle(u.text) || root.Understand?.handle(u.text);
         if (direct) { publish(direct, u.text); if (direct.art) openArt(direct.art); return; }
         const hub = root.DialogHub, pre = hub?.before(u.text) || {};
         if (pre.reply) { publish(pre.reply, u.text); return; }

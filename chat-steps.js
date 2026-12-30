@@ -86,6 +86,14 @@
       return reply ? { reply, finish: 'web' } : null;
     }
 
+    /** دانسته‌های پایه؛ پس از حافظهٔ کاربر، فایل‌ها و منبع‌ها */
+    function baseFacts({ raw }) {
+      const key = s => HYB.norm(String(s).replace(/[؟?!.]/g, '')).trim();
+      if (WEB.match(raw.trim()) || bot.memory.taught.some(t => !t.note && key(t.q) === key(raw))) return null;
+      const reply = window.Comprehend?.lookup(raw);
+      return reply ? { reply, finish: 'web' } : null;
+    }
+
     /** «چرا؟» دربارهٔ جواب قبلی */
     function why({ raw }) {
       if (!/^\s*چرا\s*[؟?]?\s*$/.test(raw)) return null;
@@ -246,7 +254,7 @@
       return reply ? { reply, finish: 'agent', art: !!reply.art } : null;
     }
 
-    return [hub, derive, paragraph, documents, paste, greeting, recall, study, advisor, reader, fusion, experts, planner, assistants, why, basics, web, reasoning];
+    return [hub, derive, paragraph, documents, paste, greeting, recall, study, advisor, reader, fusion, baseFacts, experts, planner, assistants, why, basics, web, reasoning];
   }
 
   root.ChatSteps = { create };

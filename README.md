@@ -82,6 +82,16 @@ GitHub Pages، بدون build. آزمون‌ها: `for f in test*.js; do node "$
 
 ## تاریخچه‌ی نسخه‌ها · Version history
 
+### نسخه ۶۲ · v62
+| تغییر · Change | دلیل · Reason |
+|---|---|
+| دانسته‌های پایه (base-facts.js) از آزمایشگاه YCCA-APCA · Lab knowledge wired in | برنامه این دانسته‌ها را نداشت · The app did not have them |
+| فهم مسئله (comprehend.js): روز هفته، داد و خرید، سرعت، درصد، «یا…یا»، مقایسه، نسبت خانوادگی، شرط و قیاس · Multi-sentence reasoning with shown steps | پیامی که کامل فهمیده نشود جواب نمی‌گیرد · It answers only when every sentence is parsed |
+| «کدام/کدوم» دیگر به کدنویس نمی‌رود · No longer routed to the coder persona | «کد» بدون مرز واژه جستجو می‌شد · Missing word boundary |
+
+سنجش · Evaluation (دو مجموعه‌ی پرسش که نویسنده‌شان کد را ندیده؛ questions written without seeing the code): مجموعه‌ی اول ۵۰تایی ۱۳ → ۲۷ در نخستین اجرای پس از اصلاح‌های فارسی محاوره‌ای، و پس از آن مجموعه‌ی توسعه شد. **مجموعه‌ی دوم ۴۰تایی: ۷ → ۱۲** (دانشی ۰/۱۲، منطق ۱/۱۲). روی عبارت‌بندی تازه تعمیم ضعیف است.
+*Second unseen set of 40: 7 before, 12 after. Generalisation to new phrasing is weak.*
+
 ### نسخه ۵۸ · v58
 | تغییر · Change | دلیل · Reason |
 |---|---|
