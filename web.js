@@ -111,7 +111,7 @@
   }
 
   /* ---- ۳) دستورها ---- */
-  const COMMAND = /^\s*(عمیق|وب|جستجو در وب|جست‌وجو|اینترنت|بخوان|استنتاج)\s*:\s*([\s\S]+)$/;
+  const COMMAND = /^\s*(یییا|تحقیق|عمیق|وب|جستجو در وب|جست‌وجو|اینترنت|بخوان|استنتاج)\s*:\s*([\s\S]+)$/;
   const BARE = /^\s*(https?:\/\/\S+)\s*(.*)$/;
   const match = q => COMMAND.test(q) || BARE.test(q);
   const reply = (text, steps, docs) => ({ text, steps, src: SRC, links: docs && links(docs), docs });
@@ -134,6 +134,11 @@
         return reply('با قطعیت نمی‌توانم نتیجه بگیرم.' + (found ? ' مرتبط‌ترین متن:\n\n' + found.text : ''), ['جمله‌های قابل تجزیه برای اثبات کافی نبود', note], page);
       }
       const topic = topicOf(arg);
+      if (cmd === 'یییا' || cmd === 'تحقیق') {
+        const r = await get('YIIA', './yiia.js').research(topic, get_);
+        if (r.docs.length) page = r.docs;
+        return { text: r.text, src: SRC, links: r.links, docs: r.docs, steps: ['دستیار اینترنت یییا', 'ویکی‌پدیا و Crossref', ...(r.failed.length ? ['بی‌پاسخ: ' + r.failed.join('، ')] : []), note] };
+      }
       let docs = cmd === 'عمیق' ? await deep(topic) : await wiki(topic, /[\u0600-\u06FF]/.test(topic) ? 'fa' : 'en');
       if (!/فیلم|movie|film/.test(topic)) { const d = docs.filter(x => !/\((فیلم|film)\)/.test(x.name)); if (d.length) docs = d; }
       if (!docs.length) return reply('در ویکی‌پدیا چیزی پیدا نکردم. اگر نشانی صفحه را داری بنویس: بخوان: https://…', ['جست‌وجوی ویکی‌پدیا بی‌نتیجه بود']);

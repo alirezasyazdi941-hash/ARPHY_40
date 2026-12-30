@@ -1,5 +1,5 @@
 /* Alireza Yazdi LM — کار آفلاین. بعد از هر تغییر، VERSION را یک عدد بالا ببر. */
-const VERSION = 'aylm-v62.0';
+const VERSION = 'aylm-v63.0';
 const FILES = [
  "./",
  "agent-executor.js",
@@ -124,6 +124,7 @@ const FILES = [
  "task-planner.js",
  "tokenizer.js",
  "web.js",
+ "yiia.js",
  "wordmath.js"
 ];
 const CDN = 'https://cdn.jsdelivr.net/';

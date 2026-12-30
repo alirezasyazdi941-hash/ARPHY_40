@@ -114,7 +114,7 @@
   /** پوشاندن WEB.run: فقط «وب:» و «عمیق:» (بقیه حالت داخلی دارند) */
   function cached(run, c = cache) {
     return async input => {
-      if (!/^\s*(وب|عمیق)\s*:/.test(input)) return run(input);
+      if (!/^\s*(وب|عمیق|یییا|تحقیق)\s*:/.test(input)) return run(input);
       const key = norm(input), note = (r, t) => ({ ...r, steps: [t, ...(r.steps || [])] });
       const hit = c.get(key);
       if (hit) return note(hit, 'از کش (بدون درخواست شبکه)');

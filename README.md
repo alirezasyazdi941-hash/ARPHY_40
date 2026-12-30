@@ -82,6 +82,12 @@ GitHub Pages، بدون build. آزمون‌ها: `for f in test*.js; do node "$
 
 ## تاریخچه‌ی نسخه‌ها · Version history
 
+### نسخه ۶۳ · v63
+| تغییر · Change | دلیل · Reason |
+|---|---|
+| دستیار اینترنت یییا (yiia.js): «یییا: پرسش»؛ ویکی‌پدیا و Crossref، نقل جمله با منبع · YIIA internet assistant | جواب وب با شاهد · Web answers with evidence |
+| حالت خودکار اینترنت اول یییا را امتحان می‌کند · Automatic web fallback tries YIIA first; the question is also sent to Crossref | |
+
 ### نسخه ۶۲ · v62
 | تغییر · Change | دلیل · Reason |
 |---|---|

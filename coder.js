@@ -22,7 +22,7 @@
     if (/^\s*بررسی[\s‌]*کد\s*:/.test(q)) return 'check';
     if (FIX.test(q)) return 'fix';
     if (/^\s*کد\s*:/.test(q)) return 'code';
-    if (/^\s*(ابزار|یاد|چطور|چگونه|وب:|بخوان:)/.test(q) || !ASK.test(q)) return null;
+    if (/^\s*(ابزار|یاد|چطور|چگونه|وب:|یییا:|تحقیق:|بخوان:)/.test(q) || !ASK.test(q)) return null;
     if (!SITE.test(q) && kit()?.find(q)) return 'code';
     const project = projects().find(q);
     if (project && (!SITE.test(q) || /Angular|Vite|WebGL|WebAssembly|پایتون/.test(project.group))) return 'code';

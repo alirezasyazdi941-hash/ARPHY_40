@@ -80,7 +80,8 @@
             r = { done: { text: 'خطا: ' + e.message, src: 'خطا', steps: [] } };
           }
           if (M && !next && r.done.src === 'نمی‌دانم' && M.isQuestion(part)) {
-            const w = await run('عمیق: ' + part, 'عمیق: ' + part);
+            let w = await run('یییا: ' + part, 'یییا: ' + part);
+            if (!w.done.links?.length) w = await run('عمیق: ' + part, 'عمیق: ' + part);
             if (w.done.links?.length) { w.done.steps = ['حالت خودکار: اینترنت', ...(w.done.steps || [])]; r = w; }
           }
           results.push(r);

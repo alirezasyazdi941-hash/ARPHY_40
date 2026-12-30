@@ -126,6 +126,9 @@
   OCR.mount($('ocr'), () => BOOK.rereadEmpty(book.say()));
 
   /* ---- کادر پیام ---- */
+  // متنی که از دکمهٔ شناور می‌آید (?ask=) فقط در کادر گذاشته می‌شود؛ ارسال با کاربر است.
+  const asked = new URLSearchParams(location.search).get('ask');
+  if (asked) setTimeout(() => { $('inp').value = 'یییا: ' + asked.slice(0, 300); $('inp').dispatchEvent(new Event('input')); $('inp').focus(); });
   const grow = () => { const t = $('inp'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
   const fill = text => { $('inp').value = text; grow(); $('inp').focus(); };
   $('form').onsubmit = e => {

@@ -18,7 +18,7 @@
     organ('amygdala', 'both', 500, 500, 'بادامه', 'بازتاب ایمنی', 'در تشخیص تهدید نقش دارد', 'safety'),
     organ('thalamus', 'both', 500, 420, 'تالاموس', 'رساندن پیام به اندام درست', 'ایستگاه تقویت و مسیریابی پیام‌ها', 'brain-intent brain expert-core brain-setup agents hybrid engine assistant model-manager chat-controller chat-steps'),
     organ('callosum', 'both', 500, 230, 'جسم پینه‌ای', 'اتصال دو نیم‌کره', 'دسته‌ی بزرگ رشته‌های میان دو نیم‌کره', 'anatomy cortex'),
-    organ('heart', 'body', 500, 900, 'قلب و شریان‌ها', 'وب و دانسته‌ها', 'استعاره: خون‌رسانیِ داده', 'web knowledge atlas-data chunks research retrieve base-facts'),
+    organ('heart', 'body', 500, 900, 'قلب و شریان‌ها', 'وب و دانسته‌ها', 'استعاره: خون‌رسانیِ داده', 'web yiia knowledge atlas-data chunks research retrieve base-facts'),
     organ('skin', 'body', 180, 900, 'پوست', 'ظاهر و راه‌اندازی', 'استعاره: مرز با کاربر', 'app chat-view chat-chips chat-settings pwa brain-map')
   ];
   const byId = id => ORGANS.find(o => o.id === id);
